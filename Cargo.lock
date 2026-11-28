@@ -5696,6 +5696,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "spike"
+version = "0.7.1"
+dependencies = [
+ "anyhow",
+ "futures",
+ "image",
+ "ruffle_core",
+ "ruffle_render_wgpu",
+]
+
+[[package]]
 name = "spin"
 version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"

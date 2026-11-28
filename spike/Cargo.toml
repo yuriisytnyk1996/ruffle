@@ -1,0 +1,12 @@
+[package]
+name = "spike"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+futures = { workspace = true }
+ruffle_core = { path = "../core", features = ["default_font"] }
+ruffle_render_wgpu = { path = "../render/wgpu" }
+image = { workspace = true, features = ["png"] }
+anyhow = { workspace = true }

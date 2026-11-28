@@ -12,6 +12,7 @@ members = [
     "scanner",
 
     "exporter",
+    "spike",
     "exporter/integration_tests",
 
     "frontend-utils",
