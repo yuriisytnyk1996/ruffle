@@ -55,6 +55,8 @@ pub mod config;
 #[cfg(feature = "egui")]
 pub mod debug_ui;
 pub mod external;
+mod c2port;
+pub use c2port::{avm1_get_in, avm1_set_in};
 pub mod i18n;
 pub mod stub;
 

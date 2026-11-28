@@ -1,0 +1,15 @@
+[package]
+name = "c2ui"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+# Condemned 2 port: Ruffle behind a C ABI (static library linked into lithrt).
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+futures = { workspace = true }
+ruffle_core = { path = "../core", features = ["default_font"] }
+ruffle_render = { path = "../render" }
+ruffle_render_wgpu = { path = "../render/wgpu" }

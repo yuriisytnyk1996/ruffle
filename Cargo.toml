@@ -13,6 +13,7 @@ members = [
 
     "exporter",
     "spike",
+    "c2ui",
     "exporter/integration_tests",
 
     "frontend-utils",

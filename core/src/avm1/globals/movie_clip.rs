@@ -790,11 +790,28 @@ fn attach_movie<'gc>(
         return Ok(Value::Undefined);
     }
 
-    if let Some(new_clip) = activation
+    // C2 port (GFx compatibility): Scaleform also finds symbols exported by movies this one
+    // imports from (system.fla attaches "prompts_Container", which only ui_prompts.swf exports,
+    // as "Prompts_Container").  Fall back to every loaded library, in URL order.
+    let own = activation
         .context
         .library
         .library_for_movie(movie_clip.movie())
-        .and_then(|l| l.instantiate_by_export_name(&export_name, activation.gc()))
+        .filter(|l| l.character_by_export_name(&export_name).is_some());
+    let library = own.or_else(|| {
+        let lib = &activation.context.library;
+        let mut movies: Vec<_> = lib
+            .known_movies()
+            .filter(|m| {
+                lib.library_for_movie(*m)
+                    .is_some_and(|l| l.character_by_export_name(&export_name).is_some())
+            })
+            .collect();
+        movies.sort_by(|a, b| a.url().cmp(b.url()));
+        movies.first().and_then(|m| lib.library_for_movie(*m))
+    });
+    if let Some(new_clip) =
+        library.and_then(|l| l.instantiate_by_export_name(&export_name, activation.gc()))
     {
         new_clip.set_placed_by_avm1_script(true);
         // Set name and attach to parent.

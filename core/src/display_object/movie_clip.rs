@@ -631,6 +631,13 @@ impl<'gc> MovieClip<'gc> {
             .set(false);
     }
 
+    /// C2 port: whether this clip is the root of a movie loaded by ImportAssets.  Only the
+    /// player's root movie is preloaded every frame, so an import that itself imports (e.g.
+    /// ui_prompts.swf -> miramonteprobold.swf) must be resumed when its own import finishes.
+    pub fn is_import_root(self) -> bool {
+        self.0.shared.get().importer_movie.is_some()
+    }
+
     #[inline]
     fn do_init_action(
         self,

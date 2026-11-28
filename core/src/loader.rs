@@ -385,6 +385,10 @@ impl<'gc> LoadManager<'gc> {
                         }
 
                         importer_movie.finish_importing();
+                        if importer_movie.is_import_root() {
+                            // C2 port: resume the paused preload of a nested import.
+                            importer_movie.preload(uc, &mut ExecutionLimit::none());
+                        }
                     });
                     Ok(())
                 }
