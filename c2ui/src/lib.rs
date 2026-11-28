@@ -563,6 +563,7 @@ fn key_of(key: u32) -> Option<(PhysicalKey, LogicalKey)> {
         0x10007 => (PhysicalKey::ArrowLeft, LogicalKey::Named(NamedKey::ArrowLeft)),
         0x10008 => (PhysicalKey::ArrowRight, LogicalKey::Named(NamedKey::ArrowRight)),
         0x10009 => (PhysicalKey::Space, LogicalKey::Character(' ')),
+        0x1000a => (PhysicalKey::ShiftLeft, LogicalKey::Named(NamedKey::Shift)),
         c => (PhysicalKey::Unknown, LogicalKey::Character(char::from_u32(c)?)),
     })
 }

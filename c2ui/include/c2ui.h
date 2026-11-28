@@ -79,7 +79,7 @@ int c2ui_ctx_get_variable(c2ui_ctx *ctx, const char *path, c2ui_value *out);
 /* Input (stage pixels for the mouse).  Keys: a printable character, or one of C2UI_KEY_*. */
 enum {
     C2UI_KEY_ENTER = 0x10001, C2UI_KEY_ESCAPE, C2UI_KEY_TAB, C2UI_KEY_BACKSPACE,
-    C2UI_KEY_UP, C2UI_KEY_DOWN, C2UI_KEY_LEFT, C2UI_KEY_RIGHT, C2UI_KEY_SPACE,
+    C2UI_KEY_UP, C2UI_KEY_DOWN, C2UI_KEY_LEFT, C2UI_KEY_RIGHT, C2UI_KEY_SPACE, C2UI_KEY_SHIFT,
 };
 enum {
     C2UI_PAD_SOUTH = 0, C2UI_PAD_EAST, C2UI_PAD_NORTH, C2UI_PAD_WEST,
