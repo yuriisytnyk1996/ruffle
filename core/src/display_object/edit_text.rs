@@ -2700,6 +2700,20 @@ impl<'gc> TDisplayObject<'gc> for EditText<'gc> {
             return;
         }
 
+        // Condemned2 port: Scaleform lets an embedded-font text field be a clip layer
+        // (mask = glyph outlines).  While drawing it as a mask, draw only the glyphs:
+        // no background box and no nested bounds mask.
+        if context.commands.drawing_mask() {
+            context.transform_stack.push(&Transform {
+                matrix: self.layout_to_local_matrix(),
+                ..Default::default()
+            });
+            let mut render_state = Default::default();
+            self.render_text(context, &mut render_state);
+            context.transform_stack.pop();
+            return;
+        }
+
         if self
             .0
             .flags
@@ -2771,7 +2785,8 @@ impl<'gc> TDisplayObject<'gc> for EditText<'gc> {
     }
 
     fn allow_as_mask(self) -> bool {
-        false
+        // Condemned2 port: Scaleform masks by embedded-font glyphs (see render_self).
+        !self.is_device_font()
     }
 
     fn avm1_unload(self, context: &mut UpdateContext<'gc>) {
