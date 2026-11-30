@@ -390,6 +390,24 @@ pub unsafe extern "C" fn c2ui_set_log_callback(ui: *mut c2ui, f: c2ui_log_fn, us
     h.log_user = user;
 }
 
+pub type c2ui_translate_fn =
+    Option<unsafe extern "C" fn(user: *mut c_void, text: *const c_char) -> *const c_char>;
+
+/// GFx SetTranslator: one translator for every movie (on this thread).  `f` gets a text field's
+/// whole text when it starts with '#' and answers the replacement (UTF-8, valid until the next
+/// call) or NULL / "" to keep it.  NULL `f` removes it.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn c2ui_set_translator(f: c2ui_translate_fn, user: *mut c_void) {
+    let user = user as usize;
+    ruffle_core::set_translator(f.map(|f| {
+        Box::new(move |text: &str| -> Option<String> {
+            let c = CString::new(text.replace('\0', "")).ok()?;
+            let r = unsafe { f(user as *mut c_void, c.as_ptr()) };
+            (!r.is_null()).then(|| unsafe { str_of(r) })
+        }) as ruffle_core::Translator
+    }));
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn c2ui_movie_size(ui: *const c2ui, w: *mut u32, h: *mut u32) {
     let ui = unsafe { &*ui };

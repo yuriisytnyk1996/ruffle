@@ -112,3 +112,47 @@ impl Player {
         }
     }
 }
+
+// ---------------------------------------------------------------- GFx translator
+
+/// The host's string translator (GFxTranslator; CLTUI's is 821c3c58: only text starting with '#' and
+/// longer than one character is sent, the game installs LoadString).  Scaleform runs it on every text
+/// field's text, both the SWF's initial text and text set from ActionScript (`tf.text =
+/// "#IDS_TAKE_AMMO"`, player_all.swf); `None` (or an empty answer) keeps the text as it is.
+pub type Translator = Box<dyn Fn(&str) -> Option<String>>;
+
+thread_local! {
+    static TRANSLATOR: std::cell::RefCell<Option<Translator>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Installs (or clears) the translator for every movie on this thread (GFx keeps it on the loader).
+pub fn set_translator(t: Option<Translator>) {
+    TRANSLATOR.with(|c| *c.borrow_mut() = t);
+}
+
+/// The translation of `text` when it is a '#' key the translator knows, and the key's length in `text`.
+/// Trailing newlines are not part of the key (an HTML field's `</p>` leaves one) and stay in the field.
+pub(crate) fn translate(text: &crate::string::WStr) -> Option<(crate::string::WString, usize)> {
+    let mut n = text.len();
+    while n > 0 && matches!(text.at(n - 1), 10 | 13) {
+        n -= 1;
+    }
+    let key = &text[..n];
+    if key.len() < 2 || key.at(0) != u16::from(b'#') {
+        return None;
+    }
+    let key = key.to_utf8_lossy();
+    TRANSLATOR.with(|c| {
+        let t = c.borrow();
+        let s = (t.as_ref()?)(&key)?;
+        (!s.is_empty()).then(|| (crate::string::WString::from_utf8(&s), n))
+    })
+}
+
+/// GFx translates a text field's plain text (HTML already parsed): the key's characters take the
+/// translation, keeping the format of the span they start in.
+pub(crate) fn translate_spans(spans: &mut crate::html::FormatSpans) {
+    if let Some((t, n)) = translate(spans.text()) {
+        spans.replace_text(0, n, &t);
+    }
+}

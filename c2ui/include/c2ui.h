@@ -57,6 +57,12 @@ const char *c2ui_last_error(void);
 void c2ui_set_external_callback(c2ui *ui, c2ui_external_fn fn, void *user);
 void c2ui_set_log_callback(c2ui *ui, c2ui_log_fn fn, void *user);
 
+/* GFx SetTranslator: one translator for every movie on this thread.  It gets a text field's whole
+ * text when it starts with '#' (the SWF's initial text and text set from ActionScript) and returns
+ * the replacement (UTF-8, valid until the next call), or NULL / "" to keep the text.  NULL fn removes it. */
+typedef const char *(*c2ui_translate_fn)(void *user, const char *text);
+void c2ui_set_translator(c2ui_translate_fn fn, void *user);
+
 /* Movie stage size in pixels, and the render target size. */
 void c2ui_movie_size(const c2ui *ui, uint32_t *w, uint32_t *h);
 void c2ui_target_size(const c2ui *ui, uint32_t *w, uint32_t *h);

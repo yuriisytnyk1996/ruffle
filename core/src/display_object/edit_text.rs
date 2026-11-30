@@ -234,6 +234,8 @@ impl EditTextData<'_> {
             self.flags.get().contains(EditTextFlag::CONDENSE_WHITE),
             self.shared.swf.version(),
         ));
+        // C2 port (GFx translator): "#IDS_..." HTML text (set from ActionScript or a style sheet).
+        crate::c2port::translate_spans(&mut self.text_spans.borrow_mut());
         self.original_html_text
             .replace(if self.style_sheet.get().is_some() {
                 Some(text.to_owned())
@@ -278,6 +280,10 @@ impl<'gc> EditText<'gc> {
         } else {
             FormatSpans::from_text(text.into_owned(), default_format)
         };
+
+        // C2 port (GFx translator): "#IDS_..." initial text, plain or HTML (player_hud's
+        // "<p><font ...><b>#IDS_DAMAGE</b></font></p>", the antenna prompt's "#IDS_ADJUST_ANTENNA").
+        crate::c2port::translate_spans(&mut text_spans);
 
         if swf_tag.is_password() {
             text_spans.hide_text();
@@ -440,6 +446,13 @@ impl<'gc> EditText<'gc> {
     }
 
     pub fn set_text(self, text: &WStr, context: &mut UpdateContext<'gc>) {
+        // C2 port (GFx translator): text set from ActionScript (`tf.text = "#IDS_TAKE_AMMO"`).
+        let translated = crate::c2port::translate(text).map(|(t, n)| {
+            let mut w = t;
+            w.push_str(&text[n..]);
+            w
+        });
+        let text: &WStr = translated.as_deref().unwrap_or(text);
         if self.text() == text {
             // Note: this check not only prevents text relayout,
             // but it also has observable effects, because text

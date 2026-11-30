@@ -56,7 +56,7 @@ pub mod config;
 pub mod debug_ui;
 pub mod external;
 mod c2port;
-pub use c2port::{avm1_get_in, avm1_set_in};
+pub use c2port::{Translator, avm1_get_in, avm1_set_in, set_translator};
 pub mod i18n;
 pub mod stub;
 
