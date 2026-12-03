@@ -558,6 +558,7 @@ dependencies = [
  "ruffle_core",
  "ruffle_render",
  "ruffle_render_wgpu",
+ "tracing-subscriber",
 ]
 
 [[package]]

@@ -13,3 +13,4 @@ futures = { workspace = true }
 ruffle_core = { path = "../core", features = ["default_font"] }
 ruffle_render = { path = "../render" }
 ruffle_render_wgpu = { path = "../render/wgpu" }
+tracing-subscriber = { workspace = true }

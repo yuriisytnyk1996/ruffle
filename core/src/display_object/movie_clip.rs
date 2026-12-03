@@ -603,7 +603,14 @@ impl<'gc> MovieClip<'gc> {
                 || !result.unwrap_or_default()
                 || reader.get_ref().is_empty());
 
-        shared.import_exports_of_importer(context);
+        // C2 port: only once this (imported) movie is fully preloaded.  The importer's exports are
+        // copied in under the importer's character ids; done while this movie is still defining
+        // its own characters they took ids it defines later (main.swf's exported textures 12..16
+        // vs menuitems.swf's own 12..16), its DefineSprite then hit "already defined" and the
+        // preload stopped before the ExportAssets: menuItem_MC never reached main.swf.
+        if is_finished {
+            shared.import_exports_of_importer(context);
+        }
 
         if is_finished {
             if progress.cur_preload_frame.get() == 1 {
@@ -629,6 +636,31 @@ impl<'gc> MovieClip<'gc> {
             .preload_progress
             .awaiting_import
             .set(false);
+    }
+
+    /// C2 port: whether this clip waits for an ImportAssets load.
+    pub fn is_awaiting_import(self) -> bool {
+        self.0.shared.get().preload_progress.awaiting_import.get()
+    }
+
+    /// C2 port: an import into `importer` finished (its movie is fully preloaded, exports
+    /// registered).  Unpause the importer; when it is itself an imported movie, resume its
+    /// preload, and once that finishes too, go on up the chain.  An importer that stops at its
+    /// next ImportAssets is resumed later by that load.
+    pub fn finish_import_chain(context: &mut UpdateContext<'gc>, importer: MovieClip<'gc>) {
+        let mut importer = importer;
+        loop {
+            importer.finish_importing();
+            let Some(parent) = importer.0.shared.get().importer_movie else {
+                break; // the player's root movie: preloaded every frame
+            };
+            let done = importer.preload(context, &mut ExecutionLimit::none());
+            tracing::debug!("C2 resumed import root {:?}: finished {}", importer.movie().url(), done);
+            if !done && importer.is_awaiting_import() {
+                break;
+            }
+            importer = parent;
+        }
     }
 
     /// C2 port: whether this clip is the root of a movie loaded by ImportAssets.  Only the

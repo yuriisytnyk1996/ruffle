@@ -377,17 +377,21 @@ impl<'gc> LoadManager<'gc> {
                                 url,
                                 res
                             );
+                            // C2 port: an import that itself waits on an import (main.swf ->
+                            // menuitems.swf -> miramonteprobold.swf -> miramontepro_glyphs.swf)
+                            // keeps its importer paused; the innermost load resumes the chain.
+                            // Resuming the importer here (upstream) let it pass the tag before
+                            // the exports arrived, and nothing resumed it again: menuItem_MC never
+                            // reached main.swf (the main menu items were not drawn).
+                            if res || !clip.is_awaiting_import() {
+                                MovieClip::finish_import_chain(uc, importer_movie);
+                            }
                         } else {
                             tracing::warn!(
                                 "Unsupported content type for ImportAssets: {:?}",
                                 content_type
                             );
-                        }
-
-                        importer_movie.finish_importing();
-                        if importer_movie.is_import_root() {
-                            // C2 port: resume the paused preload of a nested import.
-                            importer_movie.preload(uc, &mut ExecutionLimit::none());
+                            MovieClip::finish_import_chain(uc, importer_movie);
                         }
                     });
                     Ok(())

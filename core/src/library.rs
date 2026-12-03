@@ -188,7 +188,14 @@ impl<'gc> MovieLibrary<'gc> {
     }
 
     pub fn character_id_by_import_name(&self, name: &WStr) -> Option<CharacterId> {
-        self.imported_assets.get(name).copied()
+        // C2 port: GFx matches import names to export names ignoring case (main.swf imports
+        // options_Linker, options.swf exports options_linker).
+        self.imported_assets.get(name).copied().or_else(|| {
+            self.imported_assets
+                .iter()
+                .find(|(k, _)| k.as_wstr().eq_ignore_case(name))
+                .map(|(_, id)| *id)
+        })
     }
 
     pub fn register_import(&mut self, name: AvmString<'gc>, id: CharacterId) {

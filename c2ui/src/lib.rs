@@ -283,6 +283,13 @@ pub extern "C" fn c2ui_last_error() -> *const c_char {
 }
 
 fn create(path: &str, w: u32, h: u32, flags: u32) -> Result<Box<c2ui>, String> {
+    // Debug: C2UI_LOG=<filter> (e.g. warn, ruffle_core=debug) prints Ruffle's tracing to stderr.
+    if let Ok(f) = std::env::var("C2UI_LOG") {
+        let _ = tracing_subscriber::fmt()
+            .with_env_filter(tracing_subscriber::EnvFilter::new(f))
+            .with_writer(std::io::stderr)
+            .try_init();
+    }
     let swf = PathBuf::from(path);
     let movie = movie_from_path(&swf, None).map_err(|e| format!("{path}: {e}"))?;
     let (mw, mh) = (
@@ -337,9 +344,14 @@ fn create(path: &str, w: u32, h: u32, flags: u32) -> Result<Box<c2ui>, String> {
     // frame-1 code (system.fla's onLoad attachMovie of ui_prompts' Prompts_Linker) would run
     // before the library arrives.  Preload + drain the loads before the first frame.
     let mut exec = exec;
-    for _ in 0..4 {
-        player.lock().unwrap().preload(&mut ExecutionLimit::none());
+    // Until the root is preloaded (each import, nested ones included, takes a round; main.swf has
+    // five, three of them chained two deep).  Capped: a failed fetch leaves its importer paused.
+    for _ in 0..64 {
+        let done = player.lock().unwrap().preload(&mut ExecutionLimit::none());
         exec.run();
+        if done {
+            break;
+        }
     }
     Ok(Box::new(c2ui {
         player,
