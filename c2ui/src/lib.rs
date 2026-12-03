@@ -271,6 +271,27 @@ pub struct c2ui {
 
 thread_local! {
     static LAST_ERROR: RefCell<CString> = RefCell::new(CString::default());
+    // One wgpu device for every movie of the process (2026-12-03): a device per movie never gave all of its memory
+    // back, and lithrt opens new HUD movies for each session (death reload, the main menu).
+    static SHARED_DESCRIPTORS: RefCell<Option<Arc<Descriptors>>> = const { RefCell::new(None) };
+}
+
+fn shared_descriptors() -> Result<Arc<Descriptors>, String> {
+    if let Some(d) = SHARED_DESCRIPTORS.with(|c| c.borrow().clone()) {
+        return Ok(d);
+    }
+    let backends = wgpu::Backends::all();
+    let instance = create_wgpu_instance(backends, wgpu::BackendOptions::default(), None);
+    let (adapter, device, queue) = futures::executor::block_on(request_adapter_and_device(
+        backends,
+        &instance,
+        None,
+        wgpu::PowerPreference::HighPerformance,
+    ))
+    .map_err(|e| e.to_string())?;
+    let desc = Arc::new(Descriptors::new(instance, adapter, device, queue));
+    SHARED_DESCRIPTORS.with(|c| *c.borrow_mut() = Some(desc.clone()));
+    Ok(desc)
 }
 
 fn set_error(e: impl std::fmt::Display) {
@@ -315,16 +336,7 @@ fn create(path: &str, w: u32, h: u32, flags: u32) -> Result<Box<c2ui>, String> {
         .with_viewport_dimensions(tw, th, 1.0)
         .with_autoplay(true);
     if gpu {
-        let backends = wgpu::Backends::all();
-        let instance = create_wgpu_instance(backends, wgpu::BackendOptions::default(), None);
-        let (adapter, device, queue) = futures::executor::block_on(request_adapter_and_device(
-            backends,
-            &instance,
-            None,
-            wgpu::PowerPreference::HighPerformance,
-        ))
-        .map_err(|e| e.to_string())?;
-        let desc = Arc::new(Descriptors::new(instance, adapter, device, queue));
+        let desc = shared_descriptors()?;
         let target = TextureTarget::new(&desc.device, (tw, th)).map_err(|e| e.to_string())?;
         b = b.with_renderer(WgpuRenderBackend::new(desc, target).map_err(|e| e.to_string())?);
     } else {
