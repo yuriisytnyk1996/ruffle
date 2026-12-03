@@ -9,17 +9,41 @@ use crate::external::Value as ExternalValue;
 use crate::string::AvmString;
 use crate::Player;
 
-/// Splits `a.b.name` into the object at `a.b` (got through the scope chain from the root, so
-/// `_global`, `_root`, `_level0` work) and `name`.  Ruffle's own target-path parser takes the
-/// left side as a clip path, which misses `_global.x`.
+/// Resolves an AVM1 path to a value: the first segment through the scope chain from the root
+/// (`_global`, `_root`, `_level0`, or a root timeline variable: GFx resolves a path that names no root
+/// relative to the root movie, e.g. main.swf's Menu implementation path `objMonolithMenuEvents`), each
+/// later segment as a member (`_global.g_asX.1` = element 1 of the array `_global.g_asX`).  Ruffle's own
+/// target-path parser takes a dotted path as a clip path, which misses `_global.x` and array elements.
+fn resolve_path<'gc>(act: &mut Activation<'_, 'gc>, path: &str) -> Option<Avm1Value<'gc>> {
+    let mut segs = path.split('.');
+    let first = segs.next()?;
+    let name = AvmString::new_utf8(act.gc(), first);
+    let mut v: Avm1Value = act.get_variable(name).ok()?.into();
+    if matches!(v, Avm1Value::Undefined) && !first.starts_with('_') {
+        let root = AvmString::new_utf8(act.gc(), "_root");
+        let r: Avm1Value = act.get_variable(root).ok()?.into();
+        let o = r.coerce_to_object(act).ok()??;
+        v = o.get(name, act).ok()?;
+    }
+    for seg in segs {
+        let o = match v {
+            Avm1Value::Object(_) | Avm1Value::MovieClip(_) => v.coerce_to_object(act).ok()??,
+            _ => return None,
+        };
+        let n = AvmString::new_utf8(act.gc(), seg);
+        v = o.get(n, act).ok()?;
+    }
+    Some(v)
+}
+
+/// Splits `a.b.name` into the object at `a.b` (see `resolve_path`) and `name`.
 fn parent_of<'gc>(
     act: &mut Activation<'_, 'gc>,
     path: &str,
 ) -> Option<(crate::avm1::Object<'gc>, AvmString<'gc>)> {
     let dot = path.rfind('.')?;
-    let parent = AvmString::new_utf8(act.gc(), &path[..dot]);
     let name = AvmString::new_utf8(act.gc(), &path[dot + 1..]);
-    let v: Avm1Value = act.get_variable(parent).ok()?.into();
+    let v = resolve_path(act, &path[..dot])?;
     match v {
         Avm1Value::Object(o) => Some((o, name)),
         Avm1Value::MovieClip(_) => Some((v.coerce_to_object(act).ok()??, name)),
@@ -83,7 +107,7 @@ impl Player {
                 obj.call_method(name, &args, &mut act, ExecutionReason::Special).ok()?
             } else {
                 let name = AvmString::new_utf8(act.gc(), path);
-                let Avm1Value::Object(f) = act.get_variable(name).ok()?.into() else {
+                let Some(Avm1Value::Object(f)) = resolve_path(&mut act, path) else {
                     return None;
                 };
                 let this = root.object1_or_undef();
