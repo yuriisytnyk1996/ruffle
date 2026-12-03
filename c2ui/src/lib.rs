@@ -434,6 +434,24 @@ pub unsafe extern "C" fn c2ui_target_size(ui: *const c2ui, w: *mut u32, h: *mut 
     }
 }
 
+/// GFx's view SetViewport (the CBaseUI view's vslot 4): a new render target size.  The stage keeps its
+/// scale mode (ShowAll) inside it.  0 x 0 = the movie size.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn c2ui_set_viewport(ui: *mut c2ui, w: u32, h: u32) {
+    let ui = unsafe { &mut *ui };
+    let (tw, th) = if w == 0 || h == 0 { (ui.movie_w, ui.movie_h) } else { (w, h) };
+    if tw == ui.target_w && th == ui.target_h {
+        return;
+    }
+    ui.player.lock().unwrap().set_viewport_dimensions(ViewportDimensions {
+        width: tw,
+        height: th,
+        scale_factor: 1.0,
+    });
+    ui.target_w = tw;
+    ui.target_h = th;
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn c2ui_frame_rate(ui: *const c2ui) -> f64 {
     let ui = unsafe { &*ui };

@@ -66,6 +66,8 @@ void c2ui_set_translator(c2ui_translate_fn fn, void *user);
 /* Movie stage size in pixels, and the render target size. */
 void c2ui_movie_size(const c2ui *ui, uint32_t *w, uint32_t *h);
 void c2ui_target_size(const c2ui *ui, uint32_t *w, uint32_t *h);
+/* A new render target size (GFx SetViewport; 0 x 0 = the movie size). */
+void c2ui_set_viewport(c2ui *ui, uint32_t w, uint32_t h);
 double c2ui_frame_rate(const c2ui *ui);
 
 /* Runs as many movie frames as `dt` seconds cover (the movie's own frame rate), plus timers
